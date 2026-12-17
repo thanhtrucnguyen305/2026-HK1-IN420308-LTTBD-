@@ -1,16 +1,31 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import CafeCard from './components/CafeCard';
+import type { Cafe } from './types';
+
+// Sample data lives inline for now; it moves to its own file in lesson 4
+const CAFES: Cafe[] = [
+  { id: '1', name: 'Hoa Sen Coffee', address: '12 Đường Sen', rating: 4.6 },
+  { id: '2', name: 'Góc Phố', address: '34 Đường Phố', rating: 4.2 },
+  { id: '3', name: 'Mộc Cà Phê', address: '5 Hẻm Mộc', rating: 4.8 },
+];
 
 export default function App() {
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>Cà phê gần tôi</Text>
       <Text style={styles.sub}>Xin chào React Native!</Text>
-    </View>
+      {CAFES.map((cafe) => (
+        <CafeCard
+          key={cafe.id}
+          cafe={cafe}
+        />
+      ))}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f5f5f7' },
-  title: { fontSize: 32, fontWeight: '700' },
-  sub: { marginTop: 8, color: '#6e6e73' },
+  container: { flexGrow: 1, padding: 20, paddingTop: 64, backgroundColor: '#f5f5f7' },
+  title: { fontSize: 28, fontWeight: '700' },
+  sub: { marginTop: 4, marginBottom: 16, color: '#6e6e73' },
 });
