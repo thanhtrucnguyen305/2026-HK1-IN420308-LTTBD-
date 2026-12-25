@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -14,17 +13,21 @@ import CafeCard from '../components/CafeCard';
 import Chip from '../components/Chip';
 import FeaturedCarousel from '../components/FeaturedCarousel';
 import ProgressBar from '../components/ProgressBar';
+import SkeletonCard from '../components/SkeletonCard';
 import { TAGS } from '../data/cafes';
 import { fetchCafesPage } from '../services/api';
+import useUserLocation from '../hooks/useUserLocation';
+import { distanceKm } from '../utils/distance';
 import { useFavorites } from '../context/FavoritesContext';
 import { colors, radius, space } from '../theme';
-import type { Cafe, RootStackParamList } from '../types';
+import type { Cafe, CafeWithDistance, RootStackParamList } from '../types';
 
 type HomeProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
-type SortBy = 'rating' | 'name';
+type SortBy = 'rating' | 'name' | 'near';
 
 export default function HomeScreen({ navigation }: HomeProps) {
   const { isFavorite, toggle } = useFavorites();
+  const { coords } = useUserLocation();
 
   const [cafes, setCafes] = useState<Cafe[]>([]);
   const [loading, setLoading] = useState(true); // true until the first page arrives
@@ -34,7 +37,7 @@ export default function HomeScreen({ navigation }: HomeProps) {
 
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<SortBy>('rating'); // 'rating' | 'name'
+  const [sortBy, setSortBy] = useState<SortBy>('rating'); // 'rating' | 'name' | 'near'
 
   // Load page by page so the user sees data (and progress) early
   const load = useCallback(async (isRefresh = false) => {
@@ -66,24 +69,32 @@ export default function HomeScreen({ navigation }: HomeProps) {
     load();
   }, [load]);
 
+  // Add a km field once we know where the user is
+  const withDistance = useMemo(
+    () => cafes.map((c): CafeWithDistance => ({ ...c, km: coords ? distanceKm(coords, c) : null })),
+    [cafes, coords]
+  );
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    let list = withDistance.filter((c) => c.name.toLowerCase().includes(q));
+    if (tag) list = list.filter((c) => c.tags.includes(tag));
+    const byRating = (a: CafeWithDistance, b: CafeWithDistance) => b.rating - a.rating;
+    const byName = (a: CafeWithDistance, b: CafeWithDistance) => a.name.localeCompare(b.name, 'vi');
+    const byNear = (a: CafeWithDistance, b: CafeWithDistance) => (a.km ?? Infinity) - (b.km ?? Infinity);
+    const compare = { rating: byRating, name: byName, near: byNear }[sortBy];
+    return [...list].sort(compare);
+  }, [withDistance, query, tag, sortBy]);
+
   const featured = useMemo(
     () => [...cafes].sort((a, b) => b.rating - a.rating).slice(0, 4),
     [cafes]
   );
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    let list = cafes.filter((c) => c.name.toLowerCase().includes(q));
-    if (tag) list = list.filter((c) => c.tags.includes(tag));
-    const byRating = (a: Cafe, b: Cafe) => b.rating - a.rating;
-    const byName = (a: Cafe, b: Cafe) => a.name.localeCompare(b.name, 'vi');
-    return [...list].sort(sortBy === 'rating' ? byRating : byName);
-  }, [cafes, query, tag, sortBy]);
-
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.brand} />
+      <View style={[styles.list, { backgroundColor: colors.bg, flex: 1 }]}>
+        {[1, 2, 3, 4].map((i) => <SkeletonCard key={i} />)}
       </View>
     );
   }
@@ -101,7 +112,12 @@ export default function HomeScreen({ navigation }: HomeProps) {
 
   const header = (
     <View style={styles.header}>
-      {progress < 1 && <ProgressBar value={progress} />}
+      {progress < 1 && (
+        <View style={{ gap: 6 }}>
+          <ProgressBar value={progress} />
+          <Text style={styles.progressText}>Đang tải {Math.round(progress * 100)}%</Text>
+        </View>
+      )}
       <FeaturedCarousel items={featured} />
       <TextInput
         style={styles.search}
@@ -118,6 +134,7 @@ export default function HomeScreen({ navigation }: HomeProps) {
       <View style={styles.row}>
         <Chip label="Điểm cao" active={sortBy === 'rating'} onPress={() => setSortBy('rating')} />
         <Chip label="Tên A-Z" active={sortBy === 'name'} onPress={() => setSortBy('name')} />
+        {coords && <Chip label="Gần tôi" active={sortBy === 'near'} onPress={() => setSortBy('near')} />}
       </View>
     </View>
   );
@@ -150,7 +167,8 @@ const styles = StyleSheet.create({
   retry: { marginTop: space.md, paddingHorizontal: 20, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.brand },
   retryText: { color: '#fff', fontWeight: '600' },
   list: { padding: space.md, gap: space.md },
-  header: { gap: space.sm, marginBottom: space.sm },
+  header: { gap: space.md, marginBottom: space.sm },
+  progressText: { color: colors.mute, fontSize: 13 },
   search: { padding: 12, borderRadius: radius.card, backgroundColor: colors.card, fontSize: 16 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   empty: { textAlign: 'center', color: colors.mute, marginTop: 40, fontSize: 16 },
