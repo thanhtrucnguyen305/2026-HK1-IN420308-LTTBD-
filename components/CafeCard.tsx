@@ -1,27 +1,31 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { colors, radius, space } from '../theme';
-import type { Cafe } from '../types';
+import type { CafeWithDistance } from '../types';
 
 interface CafeCardProps {
-  cafe: Cafe;
+  cafe: CafeWithDistance;
   liked: boolean;
   onToggleLike: () => void;
   onPress: () => void;
+  onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
 // Now the whole card is pressable (opens the detail screen)
-export default function CafeCard({ cafe, liked, onToggleLike, onPress, style }: CafeCardProps) {
+export default function CafeCard({ cafe, liked, onToggleLike, onPress, onLongPress, style }: CafeCardProps) {
   return (
-    <Pressable onPress={onPress} style={[styles.card, style]}>
+    <Pressable onPress={onPress} onLongPress={onLongPress} style={[styles.card, style]}>
       <View style={styles.avatar}>
         <Text style={styles.avatarText}>{cafe.name[0]}</Text>
       </View>
 
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={1}>{cafe.name}</Text>
-        <Text style={styles.address} numberOfLines={1}>{cafe.address}</Text>
+        <Text style={styles.address} numberOfLines={1}>
+          {cafe.address}
+          {cafe.km != null ? ` · ${cafe.km.toFixed(1)} km` : ''}
+        </Text>
         <View style={styles.badge}>
           <Text style={styles.badgeText}>★ {cafe.rating}</Text>
         </View>
